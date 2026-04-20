@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KiwiSaver Fund Comparison</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f4f0;
+      color: #1a1a18;
+      line-height: 1.6;
+      font-size: 16px;
+      min-height: 100vh;
+      padding: 2rem 1rem 4rem;
+    }
+
+    .page-wrap {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 2rem;
+    }
+
+    header h1 {
+      font-size: 22px;
+      font-weight: 500;
+      color: #1a1a18;
+      margin-bottom: 4px;
+    }
+
+    header p {
+      font-size: 14px;
+      color: #5f5e5a;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 0.5px solid rgba(0,0,0,0.12);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    .card h2 {
+      font-size: 14px;
+      font-weight: 500;
+      color: #1a1a18;
+      margin-bottom: 1rem;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .grid-4 { grid-template-columns: 1fr 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .result-grid { grid-template-columns: 1fr !important; }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 13px;
+      color: #5f5e5a;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .prefix, .suffix {
+      position: absolute;
+      font-size: 14px;
+      color: #888780;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .prefix { left: 10px; }
+    .suffix { right: 10px; }
+
+    .has-prefix input { padding-left: 22px; }
+    .has-suffix input { padding-right: 28px; }
+
+    input[type="number"], select {
+      width: 100%;
+      height: 38px;
+      padding: 0 10px;
+      border: 0.5px solid rgba(0,0,0,0.2);
+      border-radius: 8px;
+      font-size: 14px;
+      color: #1a1a18;
+      background: #fff;
+      outline: none;
+      transition: border-color 0.15s;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    input[type="number"]:focus, select:focus {
+      border-color: rgba(0,0,0,0.4);
+      box-shadow: 0 0 0 3px rgba(0,0,0,0.06);
+    }
+
+    select { cursor: pointer; }
+
+    .contrib-summary {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      background: #f5f4f0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-top: 14px;
+      font-size: 13px;
+      color: #5f5e5a;
+    }
+
+    .contrib-summary b {
+      color: #1a1a18;
+      font-weight: 500;
+    }
+
+    .badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .badge {
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      border: 0.5px solid rgba(0,0,0,0.12);
+      background: #f5f4f0;
+      color: #5f5e5a;
+    }
+
+    .badge.cur {
+      background: #d3d1c7;
+      color: #2c2c2a;
+      border-color: transparent;
+    }
+
+    .badge.rec {
+      background: #9fe1cb;
+      color: #04342c;
+      border-color: transparent;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .result-card {
+      background: #f5f4f0;
+      border-radius: 10px;
+      padding: 1rem;
+    }
+
+    .result-card.current { border-left: 3px solid #888780; }
+    .result-card.recommended { border-left: 3px solid #1d9e75; }
+
+    .result-label {
+      font-size: 12px;
+      color: #5f5e5a;
+      margin-bottom: 4px;
+    }
+
+    .result-fund-name {
+      font-size: 14px;
+      font-weight: 500;
+      color: #1a1a18;
+      margin-bottom: 8px;
+      line-height: 1.3;
+    }
+
+    .result-balance {
+      font-size: 26px;
+      font-weight: 500;
+    }
+
+    .result-card.current .result-balance { color: #5f5e5a; }
+    .result-card.recommended .result-balance { color: #0f6e56; }
+
+    .result-sub {
+      font-size: 12px;
+      color: #888780;
+      margin-top: 4px;
+    }
+
+    .diff-card {
+      text-align: center;
+      background: #f5f4f0;
+      border-radius: 10px;
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .diff-label {
+      font-size: 13px;
+      color: #5f5e5a;
+      margin-bottom: 6px;
+    }
+
+    .diff-value {
+      font-size: 36px;
+      font-weight: 500;
+      color: #0f6e56;
+    }
+
+    .diff-value.negative { color: #a32d2d; }
+
+    .diff-note {
+      font-size: 12px;
+      color: #888780;
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 280px;
+    }
+
+    footer {
+      margin-top: 2.5rem;
+      font-size: 12px;
+      color: #888780;
+      line-height: 1.6;
+      border-top: 0.5px solid rgba(0,0,0,0.1);
+      padding-top: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+
+    <header>
+      <h1>KiwiSaver Fund Comparison</h1>
+      <p>Compare how different funds could affect your retirement balance, based on Morningstar data to December 2025.</p>
+    </header>
+
+    <div class="card">
+      <h2>Client details</h2>
+      <div class="grid-4">
+        <div class="field">
+          <label>Current balance</label>
+          <div class="input-wrap has-prefix">
+            <span class="prefix">$</span>
+            <input type="number" id="balance" value="30000" min="0" step="1000" placeholder="30000">
+          </div>
+        </div>
+        <div class="field">
+          <label>Annual salary</label>
+          <div class="input-wrap has-prefix">
+            <span class="prefix">$</span>
+            <input type="number" id="salary" value="70000" min="0" step="1000" placeholder="70000">
+          </div>
+        </div>
+        <div class="field">
+          <label>Employee contribution</label>
+          <div class="input-wrap has-suffix">
+            <input type="number" id="emp-rate" value="3" min="3" max="10" step="0.5" placeholder="3">
+            <span class="suffix">%</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Years to retirement</label>
+          <div class="input-wrap">
+            <input type="number" id="years" value="20" min="1" max="50" step="1" placeholder="20">
+          </div>
+        </div>
+      </div>
+      <div class="contrib-summary" id="contrib-summary"></div>
+    </div>
+
+    <div class="card">
+      <h2>Fund comparison</h2>
+      <div class="grid-2">
+        <div class="field">
+          <label>Current fund</label>
+          <select id="cur-fund"></select>
+        </div>
+        <div class="field">
+          <label>Recommended fund</label>
+          <select id="rec-fund"></select>
+        </div>
+      </div>
+      <div class="badges">
+        <span class="badge">Returns: after fees, before tax</span>
+        <span class="badge cur" id="cur-badge"></span>
+        <span class="badge rec" id="rec-badge"></span>
+      </div>
+    </div>
+
+    <div class="result-grid">
+      <div class="result-card current">
+        <div class="result-label">Current fund — projected balance</div>
+        <div class="result-fund-name" id="cur-name"></div>
+        <div class="result-balance" id="cur-bal"></div>
+        <div class="result-sub" id="cur-sub"></div>
+      </div>
+      <div class="result-card recommended">
+        <div class="result-label">Recommended fund — projected balance</div>
+        <div class="result-fund-name" id="rec-name"></div>
+        <div class="result-balance" id="rec-bal"></div>
+        <div class="result-sub" id="rec-sub"></div>
+      </div>
+    </div>
+
+    <div class="diff-card">
+      <div class="diff-label">Estimated extra retirement savings by switching</div>
+      <div class="diff-value" id="diff-val"></div>
+      <div class="diff-note">Projections use historical 10-year returns where available, otherwise 5-year or 3-year. Employer contributions assume 3% minimum. Member Tax Credit of $521/yr included. Past performance does not guarantee future results.</div>
+    </div>
+
+    <div class="card">
+      <h2>Projected balance over time</h2>
+      <div class="chart-wrap">
+        <canvas id="growthChart" role="img" aria-label="Line chart comparing projected KiwiSaver balance over time for current vs recommended fund"></canvas>
+      </div>
+    </div>
+
+    <footer>
+      Data source: Morningstar KiwiSaver Survey, December 2025. This tool is for illustration purposes only and does not constitute financial advice. Returns shown are after fees but before tax. Past performance is not a guarantee of future returns. Please consult a licensed financial adviser before making investment decisions.
+    </footer>
+
+  </div>
+
+  <script>
+    const funds = [
+      {name:"ANZ Conservative",provider:"ANZ",r3:6.2,r5:2.1,r10:3.6,fee:0.63},
+      {name:"ANZ Conservative Balanced",provider:"ANZ",r3:7.3,r5:3.0,r10:4.7,fee:0.75},
+      {name:"ANZ Balanced",provider:"ANZ",r3:8.7,r5:4.1,r10:5.8,fee:0.89},
+      {name:"ANZ Balanced Growth",provider:"ANZ",r3:9.9,r5:5.2,r10:6.9,fee:0.92},
+      {name:"ANZ Growth",provider:"ANZ",r3:11.2,r5:6.3,r10:8.0,fee:0.98},
+      {name:"ANZ High Growth",provider:"ANZ",r3:null,r5:null,r10:null,fee:0.98},
+      {name:"ASB Conservative",provider:"ASB",r3:8.0,r5:3.0,r10:4.2,fee:0.40},
+      {name:"ASB Moderate",provider:"ASB",r3:9.9,r5:4.3,r10:5.5,fee:0.60},
+      {name:"ASB Balanced",provider:"ASB",r3:12.6,r5:6.3,r10:7.5,fee:0.65},
+      {name:"ASB Growth",provider:"ASB",r3:14.7,r5:8.2,r10:9.0,fee:0.70},
+      {name:"ASB Aggressive",provider:"ASB",r3:null,r5:null,r10:null,fee:0.75},
+      {name:"BNZ Conservative",provider:"BNZ",r3:7.4,r5:2.6,r10:3.9,fee:0.45},
+      {name:"BNZ Moderate",provider:"BNZ",r3:9.9,r5:4.3,r10:5.8,fee:0.45},
+      {name:"BNZ Balanced",provider:"BNZ",r3:12.3,r5:5.8,r10:7.3,fee:0.45},
+      {name:"BNZ Growth",provider:"BNZ",r3:14.6,r5:7.5,r10:9.0,fee:0.45},
+      {name:"BNZ High Growth",provider:"BNZ",r3:null,r5:null,r10:null,fee:0.45},
+      {name:"BNZ Default",provider:"BNZ",r3:12.4,r5:null,r10:null,fee:0.35},
+      {name:"Fisher Funds Plan Conservative",provider:"Fisher Funds",r3:7.7,r5:3.8,r10:4.6,fee:0.51},
+      {name:"Fisher Funds Plan Balanced",provider:"Fisher Funds",r3:10.5,r5:5.4,r10:6.5,fee:1.10},
+      {name:"Fisher Funds Plan Growth",provider:"Fisher Funds",r3:12.1,r5:7.0,r10:8.1,fee:1.20},
+      {name:"Fisher Funds Plan Default",provider:"Fisher Funds",r3:12.6,r5:null,r10:null,fee:0.37},
+      {name:"Milford Conservative",provider:"Milford",r3:7.0,r5:3.5,r10:5.1,fee:0.85},
+      {name:"Milford Moderate",provider:"Milford",r3:8.2,r5:5.0,r10:null,fee:0.96},
+      {name:"Milford Balanced",provider:"Milford",r3:9.8,r5:6.9,r10:8.2,fee:1.07},
+      {name:"Milford Active Growth",provider:"Milford",r3:13.3,r5:9.7,r10:10.2,fee:1.25},
+      {name:"Milford Aggressive",provider:"Milford",r3:14.2,r5:9.3,r10:null,fee:1.15},
+      {name:"Simplicity Conservative",provider:"Simplicity",r3:7.4,r5:1.9,r10:null,fee:0.24},
+      {name:"Simplicity Balanced",provider:"Simplicity",r3:12.5,r5:5.8,r10:null,fee:0.24},
+      {name:"Simplicity Growth",provider:"Simplicity",r3:15.7,r5:8.2,r10:null,fee:0.24},
+      {name:"Simplicity High Growth",provider:"Simplicity",r3:null,r5:null,r10:null,fee:0.24},
+      {name:"Simplicity Default",provider:"Simplicity",r3:12.6,r5:null,r10:null,fee:0.24},
+      {name:"Generate Conservative",provider:"Generate",r3:7.5,r5:null,r10:null,fee:1.08},
+      {name:"Generate Moderate",provider:"Generate",r3:9.5,r5:4.9,r10:5.7,fee:1.13},
+      {name:"Generate Balanced",provider:"Generate",r3:11.5,r5:null,r10:null,fee:1.22},
+      {name:"Generate Growth",provider:"Generate",r3:14.4,r5:7.4,r10:8.9,fee:1.23},
+      {name:"Generate Focused Growth",provider:"Generate",r3:17.4,r5:8.7,r10:9.9,fee:1.25},
+      {name:"Kernel Balanced",provider:"Kernel",r3:13.9,r5:null,r10:null,fee:0.25},
+      {name:"Kernel High Growth",provider:"Kernel",r3:19.2,r5:null,r10:null,fee:0.25},
+      {name:"MAS Conservative",provider:"MAS",r3:7.5,r5:2.6,r10:4.0,fee:0.85},
+      {name:"MAS Moderate",provider:"MAS",r3:9.6,r5:4.1,r10:5.5,fee:0.95},
+      {name:"MAS Balanced",provider:"MAS",r3:11.8,r5:5.7,r10:7.0,fee:0.99},
+      {name:"MAS Growth",provider:"MAS",r3:14.0,r5:7.4,r10:8.6,fee:0.99},
+      {name:"MAS Aggressive",provider:"MAS",r3:15.2,r5:8.2,r10:9.4,fee:0.99},
+      {name:"QuayStreet Conservative",provider:"QuayStreet",r3:8.1,r5:4.4,r10:4.9,fee:0.75},
+      {name:"QuayStreet Balanced",provider:"QuayStreet",r3:13.7,r5:9.1,r10:7.9,fee:1.01},
+      {name:"QuayStreet Growth",provider:"QuayStreet",r3:16.4,r5:11.2,r10:9.3,fee:1.26},
+      {name:"QuayStreet High Growth",provider:"QuayStreet",r3:null,r5:null,r10:null,fee:1.31},
+      {name:"Westpac Conservative",provider:"Westpac",r3:7.3,r5:3.0,r10:4.2,fee:0.40},
+      {name:"Westpac Moderate",provider:"Westpac",r3:9.5,r5:4.1,r10:5.5,fee:0.40},
+      {name:"Westpac Balanced",provider:"Westpac",r3:11.7,r5:5.4,r10:6.9,fee:0.50},
+      {name:"Westpac Growth",provider:"Westpac",r3:13.8,r5:6.6,r10:8.2,fee:0.55},
+      {name:"Westpac High Growth",provider:"Westpac",r3:null,r5:null,r10:null,fee:0.70},
+      {name:"Westpac Default Balanced",provider:"Westpac",r3:10.9,r5:null,r10:null,fee:0.40},
+      {name:"Booster Conservative",provider:"Booster",r3:6.9,r5:2.8,r10:4.1,fee:1.11},
+      {name:"Booster Moderate",provider:"Booster",r3:7.2,r5:3.1,r10:4.6,fee:1.11},
+      {name:"Booster Balanced",provider:"Booster",r3:10.0,r5:5.1,r10:6.6,fee:1.22},
+      {name:"Booster Growth",provider:"Booster",r3:12.0,r5:6.6,r10:8.3,fee:1.28},
+      {name:"Booster High Growth",provider:"Booster",r3:14.2,r5:8.2,r10:9.4,fee:1.34},
+      {name:"Booster Default Saver",provider:"Booster",r3:12.3,r5:null,r10:null,fee:0.35},
+      {name:"Mercer Conservative",provider:"Mercer",r3:6.8,r5:2.6,r10:3.9,fee:0.49},
+      {name:"Mercer Moderate",provider:"Mercer",r3:8.1,r5:4.0,r10:5.1,fee:0.66},
+      {name:"Mercer Balanced",provider:"Mercer",r3:10.0,r5:5.4,r10:6.6,fee:0.74},
+      {name:"Mercer Growth",provider:"Mercer",r3:11.9,r5:7.0,r10:8.1,fee:0.83},
+      {name:"Mercer High Growth",provider:"Mercer",r3:13.6,r5:8.2,r10:9.2,fee:0.87},
+      {name:"SuperLife Conservative",provider:"SuperLife",r3:7.7,r5:3.6,r10:5.0,fee:0.57},
+      {name:"SuperLife Balanced",provider:"SuperLife",r3:10.9,r5:6.1,r10:7.0,fee:0.60},
+      {name:"SuperLife Growth",provider:"SuperLife",r3:13.2,r5:7.8,r10:8.2,fee:0.61},
+      {name:"SuperLife High Growth",provider:"SuperLife",r3:15.4,r5:9.4,r10:9.3,fee:0.63},
+      {name:"SuperLife Default",provider:"SuperLife",r3:11.1,r5:null,r10:null,fee:0.20},
+      {name:"SBS Wealth High Growth",provider:"SBS Wealth",r3:17.4,r5:9.6,r10:9.7,fee:1.20},
+      {name:"Pathfinder Conservative",provider:"Pathfinder",r3:6.1,r5:3.7,r10:null,fee:0.96},
+      {name:"Pathfinder Balanced",provider:"Pathfinder",r3:10.3,r5:6.2,r10:null,fee:1.17},
+      {name:"Pathfinder Growth",provider:"Pathfinder",r3:12.2,r5:7.3,r10:null,fee:1.28},
+      {name:"AMP Conservative",provider:"AMP",r3:7.5,r5:2.9,r10:3.8,fee:0.79},
+      {name:"AMP Moderate",provider:"AMP",r3:9.3,r5:4.0,r10:4.9,fee:0.79},
+      {name:"AMP Balanced",provider:"AMP",r3:12.4,r5:6.0,r10:6.7,fee:0.79},
+      {name:"AMP Growth",provider:"AMP",r3:15.0,r5:7.9,r10:8.4,fee:0.79},
+      {name:"AMP Aggressive",provider:"AMP",r3:16.7,r5:9.0,r10:9.2,fee:0.79},
+    ];
+
+    function getBestRate(f) {
+      if (f.r10 != null) return { rate: f.r10, label: '10-yr avg' };
+      if (f.r5  != null) return { rate: f.r5,  label: '5-yr avg'  };
+      if (f.r3  != null) return { rate: f.r3,  label: '3-yr avg'  };
+      return { rate: 6.0, label: 'estimated' };
+    }
+
+    const MTC = 521;
+    const EMPLOYER_RATE = 0.03;
+
+    function project(balance, contrib, years, grossRate, fee) {
+      const net = (grossRate - fee) / 100;
+      let val = balance;
+      for (let y = 0; y < years; y++) val = val * (1 + net) + contrib;
+      return Math.round(val);
+    }
+
+    function projectSeries(balance, contrib, years, grossRate, fee) {
+      const net = (grossRate - fee) / 100;
+      let val = balance;
+      const pts = [Math.round(val)];
+      for (let y = 0; y < years; y++) { val = val * (1 + net) + contrib; pts.push(Math.round(val)); }
+      return pts;
+    }
+
+    function fmt(n) {
+      return '$' + Math.abs(n).toLocaleString('en-NZ', { maximumFractionDigits: 0 });
+    }
+
+    const curSel = document.getElementById('cur-fund');
+    const recSel = document.getElementById('rec-fund');
+
+    funds.forEach((f, i) => {
+      const label = f.provider + ' – ' + f.name.replace(f.provider + ' ', '').replace('Plan ', '').replace("Scheme's ", '').replace('Funds ', '');
+      const o1 = document.createElement('option'); o1.value = i; o1.textContent = label;
+      const o2 = o1.cloneNode(true);
+      curSel.appendChild(o1);
+      recSel.appendChild(o2);
+    });
+
+    curSel.value = funds.findIndex(f => f.name === 'ANZ Balanced');
+    recSel.value = funds.findIndex(f => f.name === 'Simplicity Growth');
+
+    let chart;
+
+    function update() {
+      const balance = parseFloat(document.getElementById('balance').value)  || 0;
+      const salary  = parseFloat(document.getElementById('salary').value)   || 0;
+      const empRate = parseFloat(document.getElementById('emp-rate').value) || 3;
+      const years   = parseInt(document.getElementById('years').value)      || 20;
+
+      const empContrib      = salary * (empRate / 100);
+      const employerContrib = salary * EMPLOYER_RATE;
+      const totalAnnual     = empContrib + employerContrib + MTC;
+
+      document.getElementById('contrib-summary').innerHTML =
+        '<span>Employee: <b>' + fmt(empContrib) + '/yr</b></span>' +
+        '<span>Employer (3%): <b>' + fmt(employerContrib) + '/yr</b></span>' +
+        '<span>Member Tax Credit: <b>$521/yr</b></span>' +
+        '<span>Total: <b>' + fmt(totalAnnual) + '/yr</b></span>';
+
+      const curF = funds[parseInt(curSel.value)];
+      const recF = funds[parseInt(recSel.value)];
+      const curRate = getBestRate(curF);
+      const recRate = getBestRate(recF);
+
+      const curBal = project(balance, totalAnnual, years, curRate.rate, curF.fee);
+      const recBal = project(balance, totalAnnual, years, recRate.rate, recF.fee);
+      const diff   = recBal - curBal;
+
+      document.getElementById('cur-name').textContent = curF.name;
+      document.getElementById('rec-name').textContent = recF.name;
+      document.getElementById('cur-bal').textContent  = fmt(curBal);
+      document.getElementById('rec-bal').textContent  = fmt(recBal);
+      document.getElementById('cur-sub').textContent  = curRate.rate.toFixed(1) + '% return (' + curRate.label + ')  ·  ' + curF.fee.toFixed(2) + '% fee';
+      document.getElementById('rec-sub').textContent  = recRate.rate.toFixed(1) + '% return (' + recRate.label + ')  ·  ' + recF.fee.toFixed(2) + '% fee';
+      document.getElementById('cur-badge').textContent = curF.name + ': ' + curRate.rate.toFixed(1) + '% (' + curRate.label + ')';
+      document.getElementById('rec-badge').textContent = recF.name + ': ' + recRate.rate.toFixed(1) + '% (' + recRate.label + ')';
+
+      const diffEl = document.getElementById('diff-val');
+      diffEl.textContent = (diff >= 0 ? '+' : '-') + fmt(diff);
+      diffEl.className   = 'diff-value' + (diff < 0 ? ' negative' : '');
+
+      const startYear = new Date().getFullYear();
+      const labels    = Array.from({ length: years + 1 }, (_, i) => startYear + i);
+      const curSeries = projectSeries(balance, totalAnnual, years, curRate.rate, curF.fee);
+      const recSeries = projectSeries(balance, totalAnnual, years, recRate.rate, recF.fee);
+
+      if (chart) chart.destroy();
+      chart = new Chart(document.getElementById('growthChart'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: curF.name,
+              data: curSeries,
+              borderColor: '#888780',
+              backgroundColor: 'rgba(136,135,128,0.07)',
+              borderWidth: 2,
+              pointRadius: 0,
+              tension: 0.3,
+              fill: false,
+              borderDash: [5, 4]
+            },
+            {
+              label: recF.name,
+              data: recSeries,
+              borderColor: '#1d9e75',
+              backgroundColor: 'rgba(29,158,117,0.07)',
+              borderWidth: 2.5,
+              pointRadius: 0,
+              tension: 0.3,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => ctx.dataset.label + ': ' + fmt(ctx.parsed.y)
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { maxTicksLimit: 8, color: '#888780' },
+              grid:  { color: 'rgba(136,135,128,0.15)' }
+            },
+            y: {
+              ticks: {
+                callback: v => v >= 1000000 ? '$' + (v / 1000000).toFixed(1) + 'M' : '$' + (v / 1000).toFixed(0) + 'k',
+                color: '#888780'
+              },
+              grid: { color: 'rgba(136,135,128,0.15)' }
+            }
+          }
+        }
+      });
+    }
+
+    ['balance', 'salary', 'emp-rate', 'years'].forEach(id => {
+      document.getElementById(id).addEventListener('input', update);
+    });
+    curSel.addEventListener('change', update);
+    recSel.addEventListener('change', update);
+    update();
+  </script>
+</body>
+</html>
